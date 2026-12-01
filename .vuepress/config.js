@@ -29,6 +29,7 @@ module.exports = {
       { text: '日记', link: '/diary/', icon: 'reco-date' },
       { text: '游戏', link: '/games/', icon: 'reco-other' },
       { text: '留言', link: '/guestbook/', icon: 'reco-message' },
+      { text: '风月科技', link: 'https://fenyuetongqiu.top/', icon: 'reco-other' },
       { text: '关于', link: '/about/', icon: 'reco-account' }
     ],
     sidebar: 'auto',
