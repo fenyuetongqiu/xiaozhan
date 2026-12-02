@@ -12,9 +12,9 @@
     align-items: center; justify-content: flex-end; padding-bottom: 12vh; gap: 18px; }
   #title { position: absolute; top: 8vh; left: 50%; transform: translateX(-50%);
     font-size: 15px; letter-spacing: 6px; color: #8d8a85; transition: opacity .6s, transform .6s; }
-  #mouth { position: absolute; top: 10vh; right: 9vw; width: 320px; height: 220px;
+  #mouth { position: absolute; top: 11vh; right: 10vw; width: 380px; height: 262px;
     transition: transform .5s cubic-bezier(.2,.9,.3,1.4), opacity .8s; transform-origin: 50% 60%; }
-  #say { position: absolute; top: calc(10vh + 200px); right: 9vw; width: 320px; text-align: center;
+  #say { position: absolute; top: calc(11vh + 266px); right: 9vw; width: 380px; text-align: center;
     font-size: 22px; color: #bdb9b2; min-height: 30px; transition: opacity .3s; }
   #box { width: min(680px, 82vw); display: flex; gap: 10px; transition: opacity .8s, transform .8s; }
   #in { flex: 1; background: #17171a; border: 1px solid #2c2c31; color: #f2f0ec;
@@ -116,57 +116,50 @@
     ctx.clearRect(0, 0, W, H);
     const cx = W / 2, cy = H / 2;
     const k = open;
-    const rw = 250 * grow, rh = (26 + 150 * k) * grow;
+    const rw = 150 * grow, rh = (36 + 122 * k) * grow;
 
-    // 口腔
     ctx.beginPath();
     ctx.moveTo(cx - rw, cy);
-    ctx.quadraticCurveTo(cx, cy - rh * 0.55, cx + rw, cy);
-    ctx.quadraticCurveTo(cx, cy + rh * 1.15, cx - rw, cy);
+    ctx.bezierCurveTo(cx - rw * 0.75, cy - rh * 1.05, cx + rw * 0.75, cy - rh * 1.05, cx + rw, cy);
+    ctx.bezierCurveTo(cx + rw * 0.78, cy + rh * 1.12, cx - rw * 0.78, cy + rh * 1.12, cx - rw, cy);
     ctx.closePath();
-    ctx.fillStyle = '#07070a';
+    ctx.fillStyle = '#17171b';
     ctx.fill();
-    ctx.lineWidth = 5 * grow;
-    ctx.strokeStyle = '#e8e4dc';
+    ctx.lineWidth = 8 * grow;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#ece9e1';
     ctx.stroke();
 
-    // 上牙
-    const n = 9;
+    const n = 5;
     for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 0.86) / n;
-      const x0 = cx - rw + 2 * rw * t0, x1 = cx - rw + 2 * rw * t1;
-      const y0 = cy - Math.sin(Math.PI * t0) * rh * 0.42;
-      const y1 = cy - Math.sin(Math.PI * t1) * rh * 0.42;
-      const d = 20 * grow * (0.5 + k);
+      const t0 = (i + 0.06) / n, t1 = (i + 0.94) / n;
+      const a0 = Math.PI * (1 - t0), a1 = Math.PI * (1 - t1);
+      const x0 = cx + Math.cos(a0) * rw * 0.86, x1 = cx + Math.cos(a1) * rw * 0.86;
+      const y0 = cy - Math.sin(a0) * rh * 0.78, y1 = cy - Math.sin(a1) * rh * 0.78;
+      const d = 17 * grow * (0.55 + k);
       ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.lineTo((x0 + x1) / 2, Math.max(y0, y1) + d);
-      ctx.closePath();
-      ctx.fillStyle = '#efece4';
-      ctx.fill();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo((x0 + x1) / 2, Math.max(y0, y1) + d);
+      ctx.closePath(); ctx.fillStyle = '#f2efe7'; ctx.fill();
     }
-    // 下牙
     for (let i = 0; i < n; i++) {
-      const t0 = (i + 0.14) / n, t1 = (i + 1) / n;
-      const x0 = cx - rw + 2 * rw * t0, x1 = cx - rw + 2 * rw * t1;
-      const y0 = cy + Math.sin(Math.PI * t0) * rh * 0.55;
-      const y1 = cy + Math.sin(Math.PI * t1) * rh * 0.55;
-      const d = 16 * grow * (0.4 + k);
+      const t0 = (i + 0.06) / n, t1 = (i + 0.94) / n;
+      const a0 = Math.PI * (1 + t0), a1 = Math.PI * (1 + t1);
+      const x0 = cx + Math.cos(a0) * rw * 0.86, x1 = cx + Math.cos(a1) * rw * 0.86;
+      const y0 = cy - Math.sin(a0) * rh * 0.82, y1 = cy - Math.sin(a1) * rh * 0.82;
+      const d = 14 * grow * (0.5 + k);
       ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.lineTo((x0 + x1) / 2, Math.min(y0, y1) - d);
-      ctx.closePath();
-      ctx.fillStyle = '#e2ded5';
-      ctx.fill();
+      ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo((x0 + x1) / 2, Math.min(y0, y1) - d);
+      ctx.closePath(); ctx.fillStyle = '#e6e2d8'; ctx.fill();
     }
-    // 口水高光
-    if (k > 0.25) {
+    if (k > 0.2) {
       ctx.beginPath();
-      ctx.ellipse(cx + rw * 0.34, cy - rh * 0.16, 16 * grow, 9 * grow, 0.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.16)';
-      ctx.fill();
+      ctx.ellipse(cx, cy + rh * 0.55, rw * 0.5 * k + 10, rh * 0.22 * k + 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(210,190,190,.22)'; ctx.fill();
+    }
+    if (k > 0.3) {
+      ctx.beginPath();
+      ctx.ellipse(cx + rw * 0.36, cy - rh * 0.3, 13 * grow, 7 * grow, 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill();
     }
   }
 
@@ -174,7 +167,7 @@
     open += (target - open) * 0.22;
     if (chomp > 0) {
       chomp -= 1;
-      if (chomp === 0) target = 0.12;
+      if (chomp === 0) target = 0.3;
     }
     cv.style.transform = 'scale(1)';
     drawMouth();
@@ -319,7 +312,7 @@
 
   tick();
   setTimeout(() => { target = 0.45; sayLine('饿…'); }, 600);
-  setTimeout(() => { target = 0.12; }, 1600);
+  setTimeout(() => { target = 0.3; }, 1600);
 })();
 </script>
 </body>
