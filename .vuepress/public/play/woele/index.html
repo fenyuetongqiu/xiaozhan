@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我饿了</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0e0e10; color: #f2f0ec;
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-end; padding-bottom: 12vh; gap: 18px; }
+  #title { position: absolute; top: 8vh; left: 50%; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 6px; color: #8d8a85; transition: opacity .6s, transform .6s; }
+  #mouth { position: absolute; top: 10vh; right: 9vw; width: 320px; height: 220px;
+    transition: transform .5s cubic-bezier(.2,.9,.3,1.4), opacity .8s; transform-origin: 50% 60%; }
+  #say { position: absolute; top: calc(10vh + 200px); right: 9vw; width: 320px; text-align: center;
+    font-size: 22px; color: #bdb9b2; min-height: 30px; transition: opacity .3s; }
+  #box { width: min(680px, 82vw); display: flex; gap: 10px; transition: opacity .8s, transform .8s; }
+  #in { flex: 1; background: #17171a; border: 1px solid #2c2c31; color: #f2f0ec;
+    font: inherit; font-size: 20px; padding: 14px 16px; border-radius: 12px; outline: none; }
+  #in:focus { border-color: #4a4a52; }
+  #go { background: #f2f0ec; color: #14141a; border: 0; border-radius: 12px; padding: 0 22px;
+    font: inherit; font-size: 18px; cursor: pointer; font-weight: 700; }
+  #go:active { transform: translateY(1px); }
+  .hint { color: #6d6a65; font-size: 13px; letter-spacing: 1px; }
+  .fly { position: fixed; font-size: 20px; color: #f2f0ec; pointer-events: none;
+    transition: all .55s cubic-bezier(.4,.1,.6,1); z-index: 20; }
+  .crumb { position: fixed; width: 6px; height: 6px; background: #d9d5cc; border-radius: 2px;
+    pointer-events: none; z-index: 19; }
+  #final { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 20px; background: #0e0e10; z-index: 30; }
+  #final.on { display: flex; }
+  #final p { font-size: 34px; letter-spacing: 12px; margin: 0; color: #f2f0ec; }
+  #final small { color: #6d6a65; font-size: 13px; letter-spacing: 2px; }
+  #again { margin-top: 10px; background: none; border: 1px solid #3a3a40; color: #bdb9b2;
+    padding: 10px 20px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; }
+  #again:hover { border-color: #6d6a65; color: #f2f0ec; }
+  .gone { opacity: 0 !important; transform: scale(.9) !important; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="title">我 饿 了</div>
+  <canvas id="mouth" width="640" height="440"></canvas>
+  <div id="say"></div>
+  <div id="box">
+    <input id="in" maxlength="60" placeholder="随便打点什么，喂它" autocomplete="off">
+    <button id="go">喂</button>
+  </div>
+  <div class="hint">它挑食。「哦」「嗯」会吐出来，「哈哈」「鱼」「秋」它最爱。</div>
+</div>
+<div id="final">
+  <p>嗝。</p>
+  <small id="finStat"></small>
+  <button id="again">再喂一次</button>
+</div>
+
+<script>
+'use strict';
+(function () {
+  const cv = document.getElementById('mouth');
+  const ctx = cv.getContext('2d');
+  const inp = document.getElementById('in');
+  const say = document.getElementById('say');
+  const stage = document.getElementById('stage');
+  const box = document.getElementById('box');
+  const title = document.getElementById('title');
+  const fin = document.getElementById('final');
+  const finStat = document.getElementById('finStat');
+
+  const W = cv.width, H = cv.height;
+  const FAV = ['哈哈', '鱼', '秋', '吃', '饿', '好吃', '嘿嘿', '大肥鱼'];
+  const BAD = ['哦', '嗯', '呃', '唔', '哦哦'];
+
+  let eaten = 0;          // 吃掉的字数
+  let open = 0;           // 嘴张开程度 0..1
+  let target = 0;
+  let grow = 1;           // 整体放大
+  let chomp = 0;          // 咀嚼动画计时
+  let stageN = 0;
+  let audio = null;
+
+  function ac() {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    return audio;
+  }
+  function chompSound(pitch) {
+    try {
+      const a = ac(), t = a.currentTime;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(180 * pitch, t);
+      o.frequency.exponentialRampToValueAtTime(70, t + 0.09);
+      g.gain.setValueAtTime(0.13, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g).connect(a.destination);
+      o.start(t); o.stop(t + 0.13);
+    } catch (e) {}
+  }
+  function burpSound() {
+    try {
+      const a = ac(), t = a.currentTime;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(120, t);
+      o.frequency.exponentialRampToValueAtTime(48, t + 0.55);
+      g.gain.setValueAtTime(0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      o.connect(g).connect(a.destination);
+      o.start(t); o.stop(t + 0.62);
+    } catch (e) {}
+  }
+
+  function drawMouth() {
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const k = open;
+    const rw = 250 * grow, rh = (26 + 150 * k) * grow;
+
+    // 口腔
+    ctx.beginPath();
+    ctx.moveTo(cx - rw, cy);
+    ctx.quadraticCurveTo(cx, cy - rh * 0.55, cx + rw, cy);
+    ctx.quadraticCurveTo(cx, cy + rh * 1.15, cx - rw, cy);
+    ctx.closePath();
+    ctx.fillStyle = '#07070a';
+    ctx.fill();
+    ctx.lineWidth = 5 * grow;
+    ctx.strokeStyle = '#e8e4dc';
+    ctx.stroke();
+
+    // 上牙
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n, t1 = (i + 0.86) / n;
+      const x0 = cx - rw + 2 * rw * t0, x1 = cx - rw + 2 * rw * t1;
+      const y0 = cy - Math.sin(Math.PI * t0) * rh * 0.42;
+      const y1 = cy - Math.sin(Math.PI * t1) * rh * 0.42;
+      const d = 20 * grow * (0.5 + k);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo((x0 + x1) / 2, Math.max(y0, y1) + d);
+      ctx.closePath();
+      ctx.fillStyle = '#efece4';
+      ctx.fill();
+    }
+    // 下牙
+    for (let i = 0; i < n; i++) {
+      const t0 = (i + 0.14) / n, t1 = (i + 1) / n;
+      const x0 = cx - rw + 2 * rw * t0, x1 = cx - rw + 2 * rw * t1;
+      const y0 = cy + Math.sin(Math.PI * t0) * rh * 0.55;
+      const y1 = cy + Math.sin(Math.PI * t1) * rh * 0.55;
+      const d = 16 * grow * (0.4 + k);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo((x0 + x1) / 2, Math.min(y0, y1) - d);
+      ctx.closePath();
+      ctx.fillStyle = '#e2ded5';
+      ctx.fill();
+    }
+    // 口水高光
+    if (k > 0.25) {
+      ctx.beginPath();
+      ctx.ellipse(cx + rw * 0.34, cy - rh * 0.16, 16 * grow, 9 * grow, 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.16)';
+      ctx.fill();
+    }
+  }
+
+  function tick() {
+    open += (target - open) * 0.22;
+    if (chomp > 0) {
+      chomp -= 1;
+      if (chomp === 0) target = 0.12;
+    }
+    cv.style.transform = 'scale(1)';
+    drawMouth();
+    requestAnimationFrame(tick);
+  }
+
+  const SAY = ['饿', '再来', '这块有嚼劲', '不够', '你还有吗', '好香', '嗝…还没饱', '继续', '嗯嗯嗯', '吃你'];
+  function sayLine(s) {
+    say.textContent = s;
+    say.style.opacity = '1';
+    clearTimeout(say._t);
+    say._t = setTimeout(() => { say.style.opacity = '0'; }, 1800);
+  }
+
+  function fly(fromEl, text, cb) {
+    const r = fromEl.getBoundingClientRect();
+    const mr = cv.getBoundingClientRect();
+    const tx = mr.left + mr.width / 2, ty = mr.top + mr.height * 0.5;
+    let i = 0;
+    const step = () => {
+      if (i >= text.length) return;
+      const ch = text[i];
+      const s = document.createElement('span');
+      s.className = 'fly';
+      s.textContent = ch;
+      s.style.left = (r.left + 8 + (i % 12) * 12) + 'px';
+      s.style.top = (r.top + 6) + 'px';
+      document.body.appendChild(s);
+      requestAnimationFrame(() => {
+        s.style.left = (tx - 8 + (Math.random() * 30 - 15)) + 'px';
+        s.style.top = (ty - 10 + (Math.random() * 24 - 12)) + 'px';
+        s.style.opacity = '0';
+        s.style.transform = 'scale(.4)';
+      });
+      setTimeout(() => {
+        s.remove();
+        chomp = 8;
+        target = 0.85;
+        chompSound(1 + Math.random() * 0.3);
+        if (Math.random() < 0.5) crumb(tx, ty);
+        cb && cb(i);
+      }, 560);
+      i++;
+      setTimeout(step, 70);
+    };
+    step();
+  }
+
+  function crumb(x, y) {
+    const c = document.createElement('div');
+    c.className = 'crumb';
+    c.style.left = x + 'px';
+    c.style.top = y + 'px';
+    document.body.appendChild(c);
+    const dx = (Math.random() - 0.5) * 120, dy = 40 + Math.random() * 90;
+    requestAnimationFrame(() => {
+      c.style.transition = 'all .7s ease-out';
+      c.style.transform = `translate(${dx}px,${dy}px) rotate(${Math.random() * 180}deg)`;
+      c.style.opacity = '0';
+    });
+    setTimeout(() => c.remove(), 760);
+  }
+
+  function spit(text) {
+    sayLine('呸。这个不吃。');
+    target = 0.55;
+    chomp = 6;
+    const r = inp.getBoundingClientRect();
+    for (let i = 0; i < Math.min(text.length, 10); i++) {
+      const s = document.createElement('span');
+      s.className = 'fly';
+      s.textContent = text[i];
+      s.style.left = r.left + 20 + i * 10 + 'px';
+      s.style.top = r.top + 'px';
+      document.body.appendChild(s);
+      requestAnimationFrame(() => {
+        s.style.left = (r.left + 20 + i * 10 + (Math.random() - 0.5) * 200) + 'px';
+        s.style.top = (r.top + 40 + Math.random() * 120) + 'px';
+        s.style.opacity = '0';
+      });
+      setTimeout(() => s.remove(), 700);
+    }
+  }
+
+  function progress() {
+    // 30 字：嘴变大；60：吃掉标题；90：输入框下沉；120：只剩嘴
+    if (eaten >= 30 && stageN < 1) {
+      stageN = 1; grow = 1.25; sayLine('好像…还不够。');
+    }
+    if (eaten >= 60 && stageN < 2) {
+      stageN = 2; grow = 1.55; title.classList.add('gone');
+      sayLine('我把它们都吃了。');
+    }
+    if (eaten >= 90 && stageN < 3) {
+      stageN = 3; grow = 1.8;
+      box.classList.add('gone');
+      sayLine('你呢？');
+    }
+    if (eaten >= 120 && stageN < 4) {
+      stageN = 4; finale();
+    }
+  }
+
+  function finale() {
+    burpSound();
+    target = 1;
+    setTimeout(() => {
+      finStat.textContent = `吃了 ${eaten} 个字`;
+      fin.classList.add('on');
+      drawFinale();
+    }, 700);
+  }
+
+  function drawFinale() {
+    // 结局里再画一次嘴（放大）
+    cv.style.opacity = '0';
+  }
+
+  function feed() {
+    const raw = (inp.value || '').trim();
+    if (!raw) { sayLine('空的，你让我吃空气？'); return; }
+    inp.value = '';
+    const bad = BAD.some(b => raw === b || raw === b + '。');
+    if (bad) { spit(raw); return; }
+    const fav = FAV.some(f => raw.indexOf(f) >= 0);
+    const text = raw.slice(0, 24);
+    sayLine(fav ? '好吃！' : SAY[(Math.random() * SAY.length) | 0]);
+    fly(inp, text, () => {
+      eaten += 1;
+      progress();
+    });
+    if (fav) { chomp = 14; target = 1; }
+  }
+
+  document.getElementById('go').addEventListener('click', feed);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') feed(); });
+  document.getElementById('again').addEventListener('click', () => location.reload());
+
+  // 自动播放（测试用）
+  window.__feed = (s) => { inp.value = s; feed(); };
+  window.__state = () => ({ eaten, stageN, finalOpen: fin.classList.contains('on') });
+
+  tick();
+  setTimeout(() => { target = 0.45; sayLine('饿…'); }, 600);
+  setTimeout(() => { target = 0.12; }, 1600);
+})();
+</script>
+</body>
+</html>

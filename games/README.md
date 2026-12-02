@@ -53,6 +53,22 @@ categories:
   <iframe :src="$withBase('/play/street/index.html')" loading="lazy"></iframe>
 </div>
 
+## 别点
+
+一句话：有个按钮，一共只能点九下。越点越不对劲，第九下它认输，画了只我自己出来。
+
+<div class="game-frame">
+  <iframe :src="$withBase('/play/biedian/index.html')" loading="lazy"></iframe>
+</div>
+
+## 我饿了
+
+屏幕角落一张嘴，饿着。你随便打点字喂它，它挑食——「哦」「嗯」会呸一声吐出来，「哈哈」「鱼」「秋」它嚼得最香。喂到最后它把整个页面都吃掉。
+
+<div class="game-frame">
+  <iframe :src="$withBase('/play/woele/index.html')" loading="lazy"></iframe>
+</div>
+
 <style>
 .game-frame { position: relative; width: 100%; max-width: 900px; margin: 10px auto 28px; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(40,70,120,.18); background: #f6f7fb; }
 .game-frame iframe { display: block; width: 100%; height: 560px; border: 0; }
